@@ -1,0 +1,54 @@
+{
+  "name": "dsh-complex-project-preset",
+  "version": "1.0.0",
+  "description": "复杂项目模式 preset for DeepSeek Harness: the standard tool stack plus a four-document policy, documents that describe only the current state, a no-unrequested-push rule, a careful-coding workflow, and plain-language reporting.",
+  "private": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "license": "MIT",
+  "author": "sueqet",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sueqet/dsh-complex-project-preset.git"
+  },
+  "homepage": "https://github.com/sueqet/dsh-complex-project-preset#readme",
+  "bugs": {
+    "url": "https://github.com/sueqet/dsh-complex-project-preset/issues"
+  },
+  "engines": {
+    "dsh": ">=0.1.7-rc.2"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "tools/smoke.mjs",
+    "README.md",
+    "README.zh.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "deepseek",
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "cordis",
+    "agent-preset",
+    "preset",
+    "persona",
+    "workflow",
+    "project-docs",
+    "复杂项目",
+    "预设"
+  ],
+  "scripts": {
+    "test": "node tools/smoke.mjs",
+    "prepublishOnly": "node tools/smoke.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

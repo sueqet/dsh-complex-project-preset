@@ -1,0 +1,10 @@
+# Keep line endings LF everywhere: cordis.patch.yml is parsed as YAML, and the
+# block scalars in the persona prompt must not pick up CR characters.
+* text=auto eol=lf
+
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.mjs text eol=lf
+*.md text eol=lf
+LICENSE text eol=lf
