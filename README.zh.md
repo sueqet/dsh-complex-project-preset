@@ -59,7 +59,9 @@ dsh plugin --profile web add link:<本地目录>
 
 ### 版本要求 / Version requirement
 
-需要 **DSH ≥ 0.1.7-rc.2**（预设注册表 `@deepseek-ai/dsh-agent-preset-registry` 在此版本进入基础组合）。已在 DSH 0.1.7-rc.2 与桌面端 0.2.1-rc.2 上验证。
+需要 **DSH ≥ 0.1.7-rc.2**（预设注册表 `@deepseek-ai/dsh-agent-preset-registry` 在此版本进入基础组合）与 **Node.js ≥ 22.19.0**。已在 DSH 0.1.7-rc.2 与桌面端 0.2.1-rc.2 上验证。
+
+Node 这条下限是 DSH 自己的要求，不是这个包的：DSH 的组合里用到 `process.getBuiltinModule`，Node 从 22.3 才提供。本包只有一份清单加一个 YAML patch，没有宿主代码、没有前端代码、也没有安装期脚本，自己从不加载 JavaScript，这条下限只是如实反映 DSH 能跑的版本范围。
 
 ## 怎么确认装上了 / Verify
 

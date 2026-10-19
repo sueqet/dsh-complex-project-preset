@@ -40,6 +40,10 @@ check(
   'package.json should declare engines.dsh so the market can show a host requirement',
 );
 check(
+  typeof manifest.engines?.node === 'string' && manifest.engines.node.length > 0,
+  'package.json should declare engines.node — the harness uses process.getBuiltinModule (Node >= 22.3)',
+);
+check(
   Array.isArray(manifest.files) && manifest.files.includes('cordis.patch.yml'),
   'package.json files[] must ship cordis.patch.yml',
 );
@@ -109,23 +113,37 @@ function checkPresetRow(row) {
   check(persona?.config?.suffix === undefined, 'persona must not set suffix — any unknown {{variable}} there fails the whole turn');
 }
 
-const patches = await loadWithHarness();
-if (patches === undefined) {
-  console.log('note: @deepseek-ai/dsh-app-boot not found; checking structure without parsing !!js expressions');
-  check(/^- insert:/m.test(text), 'cordis.patch.yml must be a patch list starting with `- insert:`');
-  check(/name: '@deepseek-ai\/dsh-agent-preset'/.test(text), 'cordis.patch.yml must mount @deepseek-ai/dsh-agent-preset');
-} else {
-  check(Array.isArray(patches) && patches.length === 1, `expected one patch entry, found ${patches?.length}`);
-  const rows = (patches?.[0]?.insert ?? []).filter(row => row?.id === 'preset-complex-project');
-  check(rows.length === 1, `expected exactly one preset-complex-project insert, found ${rows.length}`);
-  if (rows.length === 1) checkPresetRow(rows[0]);
+// A `main()` wrapper keeps top-level await out of module scope: on a runtime
+// without TLA support the parser rejects the file before any check can run,
+// and an unhandled rejection would print a stack instead of the diagnostics.
+async function main() {
+  const patches = await loadWithHarness();
+  if (patches === undefined) {
+    console.log('note: @deepseek-ai/dsh-app-boot not found; checking structure without parsing !!js expressions');
+    check(/^- insert:/m.test(text), 'cordis.patch.yml must be a patch list starting with `- insert:`');
+    check(/name: '@deepseek-ai\/dsh-agent-preset'/.test(text), 'cordis.patch.yml must mount @deepseek-ai/dsh-agent-preset');
+  } else {
+    check(Array.isArray(patches) && patches.length === 1, `expected one patch entry, found ${patches?.length}`);
+    const rows = (patches?.[0]?.insert ?? []).filter(row => row?.id === 'preset-complex-project');
+    check(rows.length === 1, `expected exactly one preset-complex-project insert, found ${rows.length}`);
+    if (rows.length === 1) checkPresetRow(rows[0]);
+  }
 }
 
 // --- report ---------------------------------------------------------------
 
-if (failures.length > 0) {
-  console.error(`smoke: ${failures.length} problem(s)`);
-  for (const failure of failures) console.error(`  - ${failure}`);
-  process.exit(1);
-}
-console.log('smoke: ok — manifest and preset patch are consistent');
+main().then(
+  () => {
+    if (failures.length > 0) {
+      console.error(`smoke: ${failures.length} problem(s)`);
+      for (const failure of failures) console.error(`  - ${failure}`);
+      process.exit(1);
+    }
+    console.log('smoke: ok — manifest and preset patch are consistent');
+  },
+  (error) => {
+    console.error('smoke: failed to run checks');
+    console.error(error);
+    process.exit(1);
+  },
+);

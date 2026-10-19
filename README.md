@@ -59,7 +59,9 @@ Only one package should provide `complex-project` at a time.
 
 ### Version requirement
 
-Requires **DSH ≥ 0.1.7-rc.2** (the preset registry `@deepseek-ai/dsh-agent-preset-registry` joins the base composition there). Verified on DSH 0.1.7-rc.2 and on the desktop build 0.2.1-rc.2.
+Requires **DSH ≥ 0.1.7-rc.2** (the preset registry `@deepseek-ai/dsh-agent-preset-registry` joins the base composition there) and **Node.js ≥ 22.19.0**. Verified on DSH 0.1.7-rc.2 and on the desktop build 0.2.1-rc.2.
+
+The Node floor is the harness's own rather than this package's: DSH compositions call `process.getBuiltinModule`, which Node ships from 22.3 onwards. This package is a manifest plus one YAML patch — no host code, no browser code, no install-time scripts — so it never loads JavaScript of its own, and the floor only mirrors where DSH can run at all.
 
 ## Verify
 
