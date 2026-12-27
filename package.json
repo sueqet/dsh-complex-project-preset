@@ -1,6 +1,6 @@
 {
   "name": "dsh-complex-project-preset",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "复杂项目模式 preset for DeepSeek Harness: the standard tool stack plus a four-document policy, documents that describe only the current state, a no-unrequested-push rule, a careful-coding workflow, and plain-language reporting.",
   "private": false,
   "publishConfig": {
@@ -19,7 +19,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.1.7-rc.2"
+    "dsh": ">=0.4.0-rc.1"
   },
   "files": [
     "cordis.patch.yml",
@@ -38,7 +38,6 @@
     "agent-preset",
     "preset",
     "persona",
-    "workflow",
     "project-docs",
     "复杂项目",
     "预设"
