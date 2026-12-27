@@ -5,7 +5,11 @@
 //   1. package.json declares the dsh.bundle patch the plugin manager mounts;
 //   2. cordis.patch.yml parses as a loader patch list and the preset row it
 //      inserts has every field @deepseek-ai/dsh-agent-preset requires
-//      (id / name / description / order / plugins, each child with id + name).
+//      (id / name / description / order / plugins, each child with id + name),
+//      follows DSH 0.4.0's standard preset (no retired workflow / Ralph rows,
+//      the standard tool rows present, subagent keys the schema reads), and
+//      every child package name resolves against a DSH installation when one
+//      is reachable (DSH_INSTALL_DIR, else the npm global install).
 //
 // YAML is read with the loader the harness itself uses when it is resolvable,
 // so `!!js` expressions parse exactly as they will at boot. When that loader
@@ -68,6 +72,25 @@ check(
   'cordis.patch.yml must not contain {{prompt variables}} — only provider/model are registered',
 );
 
+// --- the tool stack follows DSH 0.4.0's standard preset ------------------
+// (dsh-web-app/presets/standard.patch.yml). DSH 0.3.0-rc.3 removed the
+// workflow / Ralph tools; a row naming a missing package fails the mount of
+// the whole preset, so these must never come back.
+const RETIRED_PACKAGES = [
+  '@deepseek-ai/dsh-workflow-ptc',
+  '@deepseek-ai/dsh-tool-workflow',
+  '@deepseek-ai/dsh-tool-ralph',
+  '@deepseek-ai/dsh-client-ui-workflow-run',
+  '@deepseek-ai/dsh-tool-subagent-control/list-agents', // not exported in 0.4.0
+];
+for (const name of RETIRED_PACKAGES) {
+  check(!text.includes(`'${name}'`), `cordis.patch.yml must not reference the retired package ${name}`);
+}
+check(!/workflowEngine/.test(withoutComments), 'the workflowEngine isolate only served the removed workflow rows');
+
+/** Child row ids the standard preset ships that a 0.2-era copy tended to lack. */
+const STANDARD_ROWS = ['progress-updates', 'time-context', 'tool-schedule', 'tool-cordis', 'tool-document', 'skill-filesystem'];
+
 /** Prefer the harness parser so `!!js` expressions behave as they do at boot. */
 async function loadWithHarness() {
   const candidates = [
@@ -111,6 +134,113 @@ function checkPresetRow(row) {
     check(typeof prefix === 'string' && prefix.includes(marker), `persona prefix lost the 「${marker}」 section`);
   }
   check(persona?.config?.suffix === undefined, 'persona must not set suffix — any unknown {{variable}} there fails the whole turn');
+
+  for (const id of STANDARD_ROWS) {
+    check(ids.includes(id), `config.plugins is missing the standard-preset row "${id}"`);
+  }
+
+  // Without customSkillDirs the harness's own skills (dsh-doc, office, …) are invisible in this preset.
+  const skillDirs = plugins.find(plugin => plugin?.id === 'skill-filesystem')?.config?.customSkillDirs;
+  check(Array.isArray(skillDirs) && skillDirs.length > 0, 'skill-filesystem must point customSkillDirs at the agent-preset skills directory');
+
+  // The 0.4.0 dsh-tool-subagent schema reads modelSelection / modelDiscovery;
+  // modelSelectionSettings and backgroundMode are not in it and would leave
+  // model selection off without any error.
+  const subagent = plugins.find(plugin => plugin?.id === 'tool-subagent')?.config ?? {};
+  check(subagent.modelSelection === true && subagent.modelDiscovery === true, 'tool-subagent must set modelSelection and modelDiscovery (the keys the 0.4.0 schema reads)');
+  check(subagent.modelSelectionSettings === undefined && subagent.backgroundMode === undefined, 'tool-subagent still carries keys the 0.4.0 schema ignores (modelSelectionSettings / backgroundMode)');
+  check(plugins.find(plugin => plugin?.id === 'tool-subagent-control')?.config?.interrupt === false, 'tool-subagent-control should set interrupt: false like the standard preset');
+}
+
+/**
+ * Every child row must name a package the target DSH installation actually
+ * ships (and an exported subpath when one is named). Skips loudly when no
+ * installation is reachable, since a plain `npm test` on a scratch checkout
+ * has none.
+ */
+function checkNamesResolve(plugins) {
+  // Desktop keeps the packages under <install>/node_modules/@deepseek-ai (app.asar,
+  // readable only from Electron's own runtime); the npm global install is itself
+  // the @deepseek-ai/dsh package with the siblings nested inside it.
+  const candidates = [
+    process.env.DSH_INSTALL_DIR?.replace(/[\\/]node_modules[\\/]@deepseek-ai[\\/]dsh$/, ''),
+    'C:/Users/XIAO/AppData/Roaming/npm/node_modules/@deepseek-ai/dsh',
+  ].filter(dir => typeof dir === 'string' && dir !== '');
+  const scopeDir = candidates.map(dir => join(dir, 'node_modules', '@deepseek-ai')).find(dir => existsSync(dir));
+  if (scopeDir === undefined) {
+    console.log('note: no DSH installation readable from this runtime; skipping package-name resolution');
+    return;
+  }
+  // Only an installation that satisfies engines.dsh is a valid target; an
+  // older one (the npm global copy, app.asar under plain node) is reported,
+  // not failed.
+  const installed = [join(scopeDir, 'dsh', 'package.json'), join(scopeDir, '..', '..', 'package.json')]
+    .filter(file => existsSync(file))
+    .map(file => JSON.parse(readFileSync(file, 'utf8')).version)
+    .find(version => typeof version === 'string');
+  if (installed === undefined) {
+    console.log(`note: cannot read the DSH version under ${scopeDir}; skipping package-name resolution`);
+    return;
+  }
+  const floor = manifest.engines.dsh.replace(/^>=\s*/, '');
+  if (compareVersions(installed, floor) < 0) {
+    console.log(`note: reachable DSH installation is ${installed}, below engines.dsh ${manifest.engines.dsh}; skipping package-name resolution`);
+    return;
+  }
+  let checked = 0;
+  // Groups (cordis:group) carry their children in `config`; walk a growing
+  // queue so nested rows are resolved too.
+  const queue = [...plugins];
+  for (let index = 0; index < queue.length; index += 1) {
+    const plugin = queue[index];
+    const name = plugin?.name;
+    if (name === 'cordis:group') {
+      for (const child of Array.isArray(plugin.config) ? plugin.config : []) {
+        queue.push(child);
+      }
+      continue;
+    }
+    if (typeof name !== 'string' || !name.startsWith('@deepseek-ai/')) continue;
+    const slash = name.indexOf('/', '@deepseek-ai/'.length);
+    const pkg = name.slice('@deepseek-ai/'.length, slash < 0 ? undefined : slash);
+    const sub = slash < 0 ? undefined : name.slice(slash + 1);
+    const pkgDir = join(scopeDir, pkg);
+    check(existsSync(join(pkgDir, 'package.json')), `row ${plugin.id}: package ${name} is not in ${scopeDir}`);
+    if (sub !== undefined && existsSync(join(pkgDir, 'package.json'))) {
+      const exports = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8')).exports ?? {};
+      const exported = Object.keys(exports).some(key => key === `./${sub}` || key === `./${sub}/*`);
+      check(exported || existsSync(join(pkgDir, sub)), `row ${plugin.id}: ${name} is not an exported subpath of @deepseek-ai/${pkg}`);
+    }
+    checked += 1;
+  }
+  console.log(`resolve: ${checked} child rows checked against ${scopeDir} (DSH ${installed})`);
+}
+
+/** Prerelease-aware semver compare: 0.4.0-alpha.3 < 0.4.0-rc.1 < 0.4.0 < 0.4.1. */
+function compareVersions(a, b) {
+  const parse = version => {
+    const [core, pre] = version.split('-');
+    return { core: core.split('.').map(Number), pre: pre === undefined ? [] : pre.split('.') };
+  };
+  const left = parse(a);
+  const right = parse(b);
+  for (let index = 0; index < 3; index += 1) {
+    if (left.core[index] !== right.core[index]) return left.core[index] - right.core[index];
+  }
+  if (left.pre.length === 0 && right.pre.length > 0) return 1;
+  if (left.pre.length > 0 && right.pre.length === 0) return -1;
+  for (let index = 0; index < Math.max(left.pre.length, right.pre.length); index += 1) {
+    const l = left.pre[index];
+    const r = right.pre[index];
+    if (l === undefined) return -1;
+    if (r === undefined) return 1;
+    if (l === r) continue;
+    const ln = /^\d+$/.test(l) ? Number(l) : NaN;
+    const rn = /^\d+$/.test(r) ? Number(r) : NaN;
+    if (!Number.isNaN(ln) && !Number.isNaN(rn)) return ln - rn;
+    return String(l) < String(r) ? -1 : 1;
+  }
+  return 0;
 }
 
 // A `main()` wrapper keeps top-level await out of module scope: on a runtime
@@ -126,7 +256,10 @@ async function main() {
     check(Array.isArray(patches) && patches.length === 1, `expected one patch entry, found ${patches?.length}`);
     const rows = (patches?.[0]?.insert ?? []).filter(row => row?.id === 'preset-complex-project');
     check(rows.length === 1, `expected exactly one preset-complex-project insert, found ${rows.length}`);
-    if (rows.length === 1) checkPresetRow(rows[0]);
+    if (rows.length === 1) {
+      checkPresetRow(rows[0]);
+      checkNamesResolve(rows[0].config.plugins);
+    }
   }
 }
 

@@ -23,11 +23,11 @@
 
 ## 里面有什么 / What's inside
 
-工具栈与「标准模式」一致（bash/pwsh 按平台二选一、文件读写与搜索、任务与后台作业、技能、计划模式、压缩、子代理与工作流、网页抓取、TODO 工具、present），差异全在 persona 提示与文档规则上：
+工具栈与 DSH 0.4.0 的「标准模式」一致（bash/pwsh 按平台二选一、文件读写与搜索、任务与后台作业、技能（含 DSH 自带技能）、计划模式、压缩、子代理、网页抓取、TODO 工具、Cordis 与文档工具、进度更新、present），差异全在 persona 提示与文档规则上：
 
 - `persona` —— 四文档制度、文档只写当前状态、提交推送红线、谨慎编码四条、大白话汇报；
 - `agent-instructions` —— 照常加载用户全局 `AGENTS.md`（上限 64 KB）；
-- `planning` / `compaction` / `delegation` —— 与标准模式相同的分组与隔离设置；
+- `planning` / `compaction` —— 与标准模式相同的分组与隔离设置；三行子代理平铺，与 DSH 0.4.0 标准模式完全一致（旧的 `delegation` 分组随工作流引擎一起退场）；
 - `tool-plugin-manager` —— 关闭，避免 agent 在自己的 preset 里改插件树。
 
 > ⚠️ persona 里**刻意不设 `suffix`**。DSH 的提示词变量只注册了 `provider` 与 `model`，写别的 `{{变量}}` 会在装配阶段直接抛错，整轮对话一个请求都发不出去。工作目录由运行时上下文自动注入，不需要在这里声明。
@@ -59,7 +59,7 @@ dsh plugin --profile web add link:<本地目录>
 
 ### 版本要求 / Version requirement
 
-需要 **DSH ≥ 0.1.7-rc.2**（预设注册表 `@deepseek-ai/dsh-agent-preset-registry` 在此版本进入基础组合）与 **Node.js ≥ 22.19.0**。已在 DSH 0.1.7-rc.2 与桌面端 0.2.1-rc.2 上验证。
+需要 **DSH ≥ 0.4.0-rc.1** 与 **Node.js ≥ 22.19.0**。已在桌面端 0.4.0-rc.1 上验证。DSH 0.3.0-rc.3 移除了 workflow / Ralph 工具，本预设跟随 0.4.0 的标准工具栈，因此 1.1.0 在更早的版本上无法挂载——那些版本请继续使用 1.0.1。
 
 Node 这条下限是 DSH 自己的要求，不是这个包的：DSH 的组合里用到 `process.getBuiltinModule`，Node 从 22.3 才提供。本包只有一份清单加一个 YAML patch，没有宿主代码、没有前端代码、也没有安装期脚本，自己从不加载 JavaScript，这条下限只是如实反映 DSH 能跑的版本范围。
 

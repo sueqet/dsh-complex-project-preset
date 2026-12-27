@@ -23,11 +23,11 @@ This preset writes four rules into the persona prompt, so every session starts w
 
 ## What's inside
 
-The tool stack matches the standard preset — bash/pwsh chosen per platform, file read/write and search, tasks and background jobs, skills, plan mode, compaction, subagents and workflows, web fetch, the TODO tool, present. What differs is the persona prompt and the documentation rules:
+The tool stack matches the standard preset of DSH 0.4.0 — bash/pwsh chosen per platform, file read/write and search, tasks and background jobs, skills (including the harness's built-in ones), plan mode, compaction, subagents, web fetch, the TODO tool, the Cordis and document tools, progress updates, present. What differs is the persona prompt and the documentation rules:
 
 - `persona` — the four-document policy, current-state-only docs, the commit/push red line, the careful-coding rules, and plain-language reporting;
 - `agent-instructions` — still loads your global `AGENTS.md` (64 KB cap);
-- `planning` / `compaction` / `delegation` — same groups and isolation settings as standard;
+- `planning` / `compaction` — same groups and isolation settings as standard; the three subagent rows sit flat, exactly as in DSH 0.4.0's standard preset (the old `delegation` group left together with the workflow engine);
 - `tool-plugin-manager` — disabled, so the agent cannot rewrite its own plugin tree.
 
 > ⚠️ The persona block deliberately sets **no `suffix`**. DSH registers only `provider` and `model` as prompt variables; any other `{{name}}` throws during prompt assembly and the whole turn fails before a single request is sent. The working directory is injected by the runtime context already, so declaring it here is redundant as well as fatal.
@@ -59,7 +59,7 @@ Only one package should provide `complex-project` at a time.
 
 ### Version requirement
 
-Requires **DSH ≥ 0.1.7-rc.2** (the preset registry `@deepseek-ai/dsh-agent-preset-registry` joins the base composition there) and **Node.js ≥ 22.19.0**. Verified on DSH 0.1.7-rc.2 and on the desktop build 0.2.1-rc.2.
+Requires **DSH ≥ 0.4.0-rc.1** and **Node.js ≥ 22.19.0**. Verified on the desktop build 0.4.0-rc.1. DSH 0.3.0-rc.3 removed the workflow and Ralph tools, and this preset follows the 0.4.0 standard tool stack, so 1.1.0 does not mount on earlier releases — stay on 1.0.1 there.
 
 The Node floor is the harness's own rather than this package's: DSH compositions call `process.getBuiltinModule`, which Node ships from 22.3 onwards. This package is a manifest plus one YAML patch — no host code, no browser code, no install-time scripts — so it never loads JavaScript of its own, and the floor only mirrors where DSH can run at all.
 
